@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+Thumbs.db
+
+# API кілті: ешқашан жарияланбауы керек
+.env
+key.txt

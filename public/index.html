@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>3D AI</title>
+  <meta name="description" content="Ғимаратты сөзбен сипаттайсың — дәл 3D модель салынады.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 28 10v12L16 29 4 22V10z' fill='%23f4f6f4' stroke='%232648d6' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M4 10l12 7 12-7M16 17v12' fill='none' stroke='%232648d6' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Three.js интернеттен (jsDelivr) жүктеледі. Нұсқасы бекітілген: 0.170.0. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <main class="stage">
+      <div class="sheet">
+        <div id="viewport" class="viewport" role="img" tabindex="0" aria-label="Ғимараттың 3D моделі"></div>
+        <!-- 2D сызба: 3D көріністің орнына көрсетіледі -->
+        <figure id="drawing" class="drawing" hidden>
+          <div id="sheet-list" class="sheets" role="group" aria-label="Сызба" data-i18n-aria="sheetsLabel"></div>
+          <div id="sheet" class="sheet-view"></div>
+        </figure>
+      </div>
+
+      <!-- Жоғарғы сол бұрыш: белгі мен тіл -->
+      <header class="rail rail-tl">
+        <h1 class="wordmark">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 10v12L16 29 4 22V10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 10l12 7 12-7M16 17v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          3D AI
+        </h1>
+        <div class="lang" role="group" aria-label="Тіл" data-i18n-aria="langLabel">
+          <button type="button" data-lang="kk" lang="kk" aria-pressed="true">Қаз</button>
+          <button type="button" data-lang="ru" lang="ru" aria-pressed="false">Рус</button>
+          <button type="button" data-lang="en" lang="en" aria-pressed="false">Eng</button>
+        </div>
+      </header>
+
+      <!-- Жоғарғы оң бұрыш: көрініс пен мәзірлер -->
+      <div class="rail rail-tr">
+        <div class="views" role="group" aria-label="Көрініс" data-i18n-aria="viewsLabel">
+          <button type="button" data-view="3d" aria-pressed="true" disabled>3D</button>
+          <button type="button" data-view="front" data-i18n="view_front" aria-pressed="false" disabled>Алдынан</button>
+          <button type="button" data-view="side" data-i18n="view_side" aria-pressed="false" disabled>Бүйірінен</button>
+          <button type="button" data-view="top" data-i18n="view_top" aria-pressed="false" disabled>Үстінен</button>
+          <button type="button" data-view="inside" data-i18n="view_inside" aria-pressed="false" disabled>Ішінде</button>
+          <button type="button" data-view="drawing" data-i18n="view_drawing" aria-pressed="false">Сызба</button>
+        </div>
+        <div class="tools">
+          <button id="rotate" type="button" aria-pressed="false" disabled>360° айналдыру</button>
+          <details id="projects-menu" class="menu">
+            <summary data-i18n="projects">Жобалар</summary>
+            <div class="menu-list projects">
+              <form id="project-form" class="project-save">
+                <input id="project-name" type="text" maxlength="40" autocomplete="off"
+                  placeholder="Жобаның аты" data-i18n-placeholder="projectNamePlaceholder">
+                <button type="submit" data-i18n="projectSave">Сақтау</button>
+              </form>
+              <ul id="project-list" class="project-list"></ul>
+              <p id="project-empty" class="project-empty" data-i18n="projectsEmpty">Әзірге сақталған жоба жоқ.</p>
+              <button id="share-link" type="button" class="share" data-i18n="shareLink">Сілтемені көшіру</button>
+              <input id="share-url" class="share-url" type="text" readonly hidden aria-hidden="true">
+            </div>
+          </details>
+          <details id="download-menu" class="menu">
+            <summary data-i18n="download">Жүктеу</summary>
+            <div class="menu-list">
+              <button id="download-png" type="button" data-i18n="downloadPng" disabled>Сурет (PNG)</button>
+              <button id="download-glb" type="button" data-i18n="downloadGlb" disabled>3D модель (.glb)</button>
+              <button id="download-svg" type="button" data-i18n="downloadSvg">2D сызба (SVG)</button>
+              <button id="print-sheet" type="button" data-i18n="printSheet">Басып шығару / PDF</button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Ғимаратты сөзбен сипаттау: беттің басты өрісі -->
+      <form id="describe" class="command">
+        <p id="describe-result" class="describe-result" hidden></p>
+        <div class="command-row">
+          <button type="button" id="voice" class="voice" hidden aria-pressed="false"
+            data-i18n-title="voiceStart" title="Айтып сипатта">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <span class="visually-hidden" data-i18n="voiceStart">Айтып сипатта</span>
+          </button>
+          <textarea id="describe-text" rows="1" maxlength="400"
+            data-i18n-aria="describeTitle" data-i18n-placeholder="describePlaceholder"
+            placeholder="Екі қабатты үй, 12 х 9 м, төрт еңісті шатыр, оң жағында гараж"></textarea>
+          <button type="button" id="sketch-open" class="voice" data-i18n-title="sketchTitle" title="Жоспарды сызып көрсет">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M4 10h16M4 16h16M10 4v16M16 4v16" fill="none" stroke="currentColor" stroke-width="1" opacity="0.6"/>
+            </svg>
+            <span class="visually-hidden" data-i18n="sketchTitle">Жоспарды сызып көрсет</span>
+          </button>
+          <!-- API кілті болса ғана көрінеді (серверден /api/ai сұралады) -->
+          <label id="describe-ai-label" class="describe-ai" hidden>
+            <input type="checkbox" id="describe-ai">
+            <span data-i18n="describeAi">AI</span>
+          </label>
+          <button type="button" id="describe-example" class="ghost" data-i18n="describeExample">Мысал</button>
+          <button type="submit" class="go" data-i18n="describeApply">Сал</button>
+        </div>
+      </form>
+
+      <!-- Жоспарды қолмен сызу: торкөзді бояйсың, пішіні танылады -->
+      <div id="sketch" class="sketch" hidden role="dialog" aria-modal="false" aria-labelledby="sketch-title">
+        <header class="sketch-head">
+          <h2 id="sketch-title" data-i18n="sketchTitle">Жоспарды сызып көрсет</h2>
+          <button id="sketch-close" type="button" class="icon" data-i18n-title="toolsClose" title="Жабу">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span class="visually-hidden" data-i18n="toolsClose">Жабу</span>
+          </button>
+        </header>
+        <canvas id="sketch-pad" class="sketch-pad" width="900" height="600"></canvas>
+        <p id="sketch-hint" class="sketch-note" data-i18n="sketchNote">Қаламмен немесе тінтуірмен жоспардың сұлбасын сыз. Бір торкөз — 1 метр.</p>
+        <div class="sketch-row">
+          <button type="button" id="sketch-undo" class="ghost" data-i18n="sketchUndo">Кері</button>
+          <button type="button" id="sketch-clear" class="ghost" data-i18n="sketchClear">Тазалау</button>
+          <button type="button" id="sketch-apply" class="go" data-i18n="sketchApply">Сал</button>
+        </div>
+      </div>
+
+      <!-- Қабаттың жоспары: бөлмелерді қолмен өзгерту (floorplan.js) -->
+      <div id="plan-edit" class="plan-edit" hidden role="dialog" aria-modal="false" aria-labelledby="plan-edit-title">
+        <header class="plan-edit-head">
+          <h2 id="plan-edit-title" data-i18n="planEditTitle">Қабаттың жоспары</h2>
+          <span id="plan-state" class="plan-state"></span>
+          <button id="plan-edit-close" type="button" class="icon" data-i18n-title="toolsClose" title="Жабу">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span class="visually-hidden" data-i18n="toolsClose">Жабу</span>
+          </button>
+        </header>
+        <div id="plan-floors" class="plan-floors" role="group" data-i18n-aria="planFloors"></div>
+        <svg id="plan-svg" class="plan-svg" xmlns="http://www.w3.org/2000/svg" role="group" data-i18n-aria="planEditTitle"></svg>
+        <p class="plan-hint" data-i18n="planEditHint">Қабырғаны тартып жылжытыңыз. Бөлмені басып, атын не өлшемін өзгертіңіз. Шеттегі бөлмені басып, «+» арқылы жаңа бөлме жалғаңыз.</p>
+        <div id="plan-room" class="plan-room" hidden>
+          <label class="plan-name">
+            <span data-i18n="planRoomName">Аты</span>
+            <select id="plan-room-key"></select>
+          </label>
+          <div class="plan-size">
+            <label>
+              <span class="plan-axis" aria-hidden="true">⟷</span>
+              <span class="visually-hidden" data-i18n="planSizeX">Сол-оң бағыттағы өлшемі</span>
+              <input id="plan-room-x" type="text" inputmode="decimal" autocomplete="off">
+            </label>
+            <span class="plan-times" aria-hidden="true">×</span>
+            <label>
+              <span class="plan-axis" aria-hidden="true">↕</span>
+              <span class="visually-hidden" data-i18n="planSizeZ">Алды-арт бағыттағы өлшемі</span>
+              <input id="plan-room-z" type="text" inputmode="decimal" autocomplete="off">
+            </label>
+            <span class="plan-unit" data-i18n="unitM">м</span>
+          </div>
+          <div class="plan-actions">
+            <button type="button" id="plan-split-x">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 5.5v13" stroke="currentColor" stroke-width="2.2"/></svg>
+              <span data-i18n="planSplitX">Тігінен бөлу</span>
+            </button>
+            <button type="button" id="plan-split-z">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 12h17" stroke="currentColor" stroke-width="2.2"/></svg>
+              <span data-i18n="planSplitZ">Көлденең бөлу</span>
+            </button>
+            <button type="button" id="plan-merge">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 8v8" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/></svg>
+              <span data-i18n="planMerge">Көршісімен біріктіру</span>
+            </button>
+          </div>
+          <div id="plan-annex" class="plan-annex" hidden>
+            <div class="plan-annex-head">
+              <span class="plan-annex-title" data-i18n="planAnnex">Жалғанған бөлік</span>
+              <button type="button" id="plan-annex-delete" class="plan-annex-delete">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                <span data-i18n="planAnnexDelete">Бөлікті өшіру</span>
+              </button>
+            </div>
+            <div class="plan-annex-grid">
+              <label>
+                <span data-i18n="planAnnexFrom">Қай қабаттан</span>
+                <select id="plan-annex-from"></select>
+              </label>
+              <label>
+                <span data-i18n="planAnnexTo">Қай қабатқа дейін</span>
+                <select id="plan-annex-to"></select>
+              </label>
+              <label>
+                <span data-i18n="planAnnexWidth">Ені (қабырға бойымен)</span>
+                <span class="plan-annex-field"><input id="plan-annex-width" type="text" inputmode="decimal" autocomplete="off"><span class="plan-unit" data-i18n="unitM">м</span></span>
+              </label>
+              <label>
+                <span data-i18n="planAnnexDepth">Ұзындығы (сыртқа қарай)</span>
+                <span class="plan-annex-field"><input id="plan-annex-depth" type="text" inputmode="decimal" autocomplete="off"><span class="plan-unit" data-i18n="unitM">м</span></span>
+              </label>
+              <label>
+                <span data-i18n="planAnnexShift">Ортасынан ығысуы</span>
+                <span class="plan-annex-field"><input id="plan-annex-shift" type="text" inputmode="decimal" autocomplete="off"><span class="plan-unit" data-i18n="unitM">м</span></span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="plan-row">
+          <button type="button" id="plan-copy" class="ghost" data-i18n="planCopy">Барлық қабатқа көшіру</button>
+          <button type="button" id="plan-reset" class="ghost" data-i18n="planReset">Автоматқа қайтару</button>
+          <button type="button" id="plan-done" class="go" data-i18n="planDone">Дайын</button>
+        </div>
+      </div>
+
+      <!-- Штамп: сызбаның бұрышындағы негізгі жазу -->
+      <div class="stamp-wrap">
+      <table class="stamp">
+        <caption>
+          <button id="stamp-toggle" class="stamp-toggle" type="button" aria-expanded="true" aria-controls="stamp-body">
+            <span id="stamp-title">Үйдің сыртқы көрінісі</span>
+          </button>
+        </caption>
+        <tbody id="stamp-body">
+          <tr><th scope="row" data-i18n="overall">Қабырғалар (Ұ&nbsp;×&nbsp;Е&nbsp;×&nbsp;Б)</th><td id="v-overall"></td></tr>
+          <tr><th scope="row" data-i18n="sectionRoof">Шатыр</th><td id="v-roof"></td></tr>
+          <tr><th scope="row" data-i18n="totalHeight">Жалпы биіктігі</th><td id="v-total"></td></tr>
+          <tr><th scope="row" data-i18n="plinth">Цоколь</th><td id="v-plinth"></td></tr>
+          <tr><th scope="row" data-i18n="windowsTotal">Терезелер саны</th><td id="v-windows"></td></tr>
+          <tr><th scope="row" data-i18n="sectionDoor">Есік</th><td id="v-door"></td></tr>
+          <tr hidden><th scope="row" data-i18n="porch">Кіреберіс</th><td id="v-porch"></td></tr>
+          <tr hidden><th scope="row" data-i18n="balconyWall">Балкон</th><td id="v-balcony"></td></tr>
+          <tr hidden><th scope="row" data-i18n="terraceWall">Терраса</th><td id="v-terrace"></td></tr>
+          <tr hidden><th scope="row" data-i18n="garageSide">Гараж</th><td id="v-garage"></td></tr>
+          <tr hidden><th scope="row" data-i18n="attic">Мансарда терезесі</th><td id="v-attic"></td></tr>
+          <tr hidden><th scope="row" data-i18n="chimney">Мұржа</th><td id="v-chimney"></td></tr>
+          <tr hidden><th scope="row" data-i18n="sectionSite">Жер телімі</th><td id="v-site"></td></tr>
+          <tr><th scope="row" data-i18n="material">Материал (қабырға / шатыр)</th><td id="v-material"></td></tr>
+          <tr><th scope="row" data-i18n="sectionSun">Күн</th><td id="v-sun"></td></tr>
+          <tr hidden><th scope="row" data-i18n="netArea">Бөлмелердің таза ауданы</th><td id="v-net-area"></td></tr>
+          <tr><th scope="row" data-i18n="footprint">Құрылыс ауданы</th><td id="v-footprint"></td></tr>
+          <tr><th scope="row" data-i18n="floorArea">Қабаттар ауданы</th><td id="v-floor-area"></td></tr>
+          <tr><th scope="row" data-i18n="volume">Көлемі (шатырсыз)</th><td id="v-volume"></td></tr>
+          <!-- Әр қабаттың бөлмелері: app.js толтырады -->
+          <tr id="stamp-rooms" hidden><th scope="row" data-i18n="sectionRooms">Бөлмелер</th><td id="v-rooms"></td></tr>
+          <tr id="check" class="check" hidden><td colspan="2"><span id="check-mark" class="mark" aria-hidden="true"></span><span id="check-text"></span></td></tr>
+        </tbody>
+      </table>
+      </div>
+
+      <button id="tools-open" type="button" class="tools-open" aria-expanded="false" aria-controls="panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8M15 4v6M9 14v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span data-i18n="toolsOpen">Құралдар</span>
+      </button>
+
+      <p id="status" class="status" role="status">3D көрініс жүктеліп жатыр…</p>
+      <p id="toast" class="toast" role="status" hidden></p>
+    </main>
+
+    <!-- Барлық параметр: оң жақтан шығатын панель -->
+    <aside id="panel" class="panel" hidden aria-label="Құралдар" data-i18n-aria="toolsOpen">
+      <header class="panel-head">
+        <h2 data-i18n="toolsOpen">Құралдар</h2>
+        <button id="tools-close" type="button" class="icon" data-i18n-title="toolsClose" title="Жабу">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span class="visually-hidden" data-i18n="toolsClose">Жабу</span>
+        </button>
+      </header>
+      <!-- Тіл: тар экранда жоғарғы тақтайшада орын болмағандықтан осында тұрады -->
+      <div class="lang panel-lang" role="group" aria-label="Тіл" data-i18n-aria="langLabel">
+        <button type="button" data-lang="kk" lang="kk" aria-pressed="true">Қаз</button>
+        <button type="button" data-lang="ru" lang="ru" aria-pressed="false">Рус</button>
+        <button type="button" data-lang="en" lang="en" aria-pressed="false">Eng</button>
+      </div>
+      <!-- Бөлімдер мен өрістерді app.js төмендегі үлгілерден құрады. -->
+      <form id="controls" class="controls" novalidate></form>
+      <div class="hints">
+        <p id="hint-control"></p>
+        <p id="hint-keys" data-i18n="hintKeys"></p>
+        <p id="hint-history" data-i18n="hintHistory"></p>
+        <p data-i18n="hintGrid"></p>
+        <p id="hint-figure"></p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Панельдің үлгілері -->
+  <template id="tpl-section">
+    <details class="section" open>
+      <summary><h2></h2></summary>
+      <div class="section-body"></div>
+    </details>
+  </template>
+
+  <template id="tpl-number">
+    <div class="field">
+      <label></label>
+      <div class="control">
+        <button type="button" class="step" data-dir="-1" tabindex="-1">−</button>
+        <input type="text" autocomplete="off" spellcheck="false">
+        <span class="unit" aria-hidden="true"></span>
+        <button type="button" class="step" data-dir="1" tabindex="-1">+</button>
+      </div>
+      <p class="range"></p>
+      <p class="error" aria-live="polite" hidden></p>
+    </div>
+  </template>
+
+  <template id="tpl-choice">
+    <fieldset class="field">
+      <legend></legend>
+      <div class="segmented"></div>
+    </fieldset>
+  </template>
+
+  <template id="tpl-color">
+    <fieldset class="field">
+      <legend></legend>
+      <div class="swatches"></div>
+    </fieldset>
+  </template>
+</body>
+</html>

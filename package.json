@@ -1,0 +1,14 @@
+{
+  "name": "3d-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "3D AI жоба: үйдің өлшемдерінен дәл 3D модель жасайтын веб-құрал",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
